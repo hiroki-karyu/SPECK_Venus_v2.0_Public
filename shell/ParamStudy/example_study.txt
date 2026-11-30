@@ -1,0 +1,10 @@
+# Example parameter study: ./Run_SPECK ParamStudy/example_study.txt
+#   CA           contact angle of heterogeneous nucleation (degree)
+#   sigma_S8     surface tension of sulfur (N m-1)
+#   MSP_flux_fac scale factor of the MSP influx
+#   "-" keeps the standard value of Run_SPECK
+name       CA     sigma_S8   MSP_flux_fac
+base       0.0    31.5d-3    1.0
+CA30       30.0   -          -
+sigma72    -      72.0d-3    -
+noMSP      -      -          0.0

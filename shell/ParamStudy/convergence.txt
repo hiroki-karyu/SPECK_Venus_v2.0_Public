@@ -1,0 +1,13 @@
+# Numerical convergence check: ./Run_SPECK ParamStudy/convergence.txt
+#   dtime       time step (s)
+#   dtime_coag  coagulation time step (s); never shorter than dtime
+#   Vrat, Nbin  volume ratio of neighbouring bins and number of bins
+#               (Nbin chosen so that the largest bin stays about the same)
+name          dtime    dtime_coag   Vrat   Nbin
+conv_base     1.0e3    1.0d3        2.0    45
+conv_dt500    5.0e2    5.0d2        -      -
+conv_dt2000   2.0e3    2.0d3        -      -
+conv_coag5e3  -        5.0d3        -      -
+conv_coag1e4  -        1.0d4        -      -
+conv_Vrat1.5  -        -            1.5    77
+conv_Vrat3    -        -            3.0    29

@@ -1,0 +1,48 @@
+! Restart + ion-induced nucleation with solar-cycle modulation.
+! Skipped when data/Venus/Ion/ is not present.
+
+&params
+Nz = 61, Ntyp = 3, Nbin = 45, Nspg = 3, Nspc = 3, Nspd = 1,
+dz = 1.0d3, zmin = 40.0d3, rmin = 1.0d-9, Vrat = 2.0,
+dtime = 1.0e3, sim_time = 2.0e5, intv = 1.0e5,
+out_dir = './',
+SCENARIO = 1,
+/
+
+&vars
+fn_Temp = '@DATADIR@/Venus/VIRA_Temp_40-100_45deg.dat',
+fn_Pres = '@DATADIR@/Venus/VIRA_Pres_40-100_45deg.dat',
+K_max = 360.0, K_mid = 2.0, K_min = 1.0,
+z_mid_2 = 70.0d3, z_mid_3 = 85.0d3,
+h_c_eddy = 54.0d3, conv_amp = 59.0,
+/
+
+&chemistry
+fn_Sulf_prod_rate = '@DATADIR@/Venus/Sulf_prod_rate_nom.dat',
+lat_prod = 45.0,
+/
+
+&microphysics
+MSP_flux_fac = 1.0,
+/
+
+&coagulation
+CoagFlag = 1,
+/
+
+&nucleation
+CA = 30.0, flag_homo = 1, flag_hetero = 1, flag_ion = 1,
+flag_solcyc = 1,
+fn_IPR_min = '@DATADIR@/Venus/Ion/IPR_SolarMax_40-100km.dat',
+fn_IPR_max = '@DATADIR@/Venus/Ion/IPR_SolarMin_40-100km.dat',
+T_solcyc_yr = 11.0, phase_solcyc_yr = 0.0,
+/
+
+&bcond
+bd_fac_S8 = 1.0,
+/
+
+&restart
+rst_flag = 1,
+rst_dir = '@RSTDIR@',
+/

@@ -1,0 +1,237 @@
+#! /bin/csh -f
+#
+#      RUN SPECK
+#
+#   ./Run_SPECK
+#       standard run with the settings below
+#
+#   ./Run_SPECK ParamStudy/study.txt
+#       parameter study: one run for every line (case) of the table.
+#       The table gives, for each case, a name and the values of the
+#       variables that are varied (see ParamStudy/README.md):
+#
+#           name     CA     sigma_S8
+#           base     0.0    31.5d-3
+#           CA30     30.0   31.5d-3
+#
+#       Each value replaces the value of that variable in the standard
+#       namelist below. Output goes to output/output_<PROJ>_<name>/ .
+#       Up to NPAR runs are started at the same time.
+#
+#   ./Run_SPECK ParamStudy/study.txt CA30 ...
+#       only the named cases of the table
+#
+set SCRIPTDIR = `dirname $0`
+set SCRIPTDIR = `cd ${SCRIPTDIR} && pwd`
+setenv SPECKDIR `cd ${SCRIPTDIR}/.. && pwd`   # repository root (parent of shell/)
+setenv FAC      1.0
+setenv S8FAC    0.2
+setenv SCN      1
+setenv PROJ     test
+setenv VRAT     2.0                            # Bin resolution
+setenv NBIN     45                             # Number of bins
+setenv CA       0.0                            # Contact angle
+setenv IONFLAG  0                              # 1: include ion-induced nucleation, 0: exclude ion-induced nucleation
+setenv DTIME    1.0e3                          # Time step
+setenv SIMTIME  1.0e7                         # Total simulation time
+setenv INTV     1.0e5                          # Output interval
+setenv DATADIR  ${SPECKDIR}/data
+setenv INITDIR  ${SPECKDIR}/output/output_Exp1_SCN1_FAC1.0_S8FAC1.0_TT2.0e7/
+setenv FIPR     ${SPECKDIR}/data/Venus/Ion/IPR_SEP1989_40-100km.dat
+setenv NPAR     4                              # Number of parameter-study runs at the same time
+#
+#      list of cases ("default" = standard run without a table)
+#
+set TABLE = ""
+set CASES = ( default )
+if ($#argv >= 1) then
+   if (! -f $1) then
+      echo "Run_SPECK: no such file: $1"
+      exit 1
+   endif
+   set d = `dirname $1`
+   set d = `cd $d && pwd`
+   set TABLE = $d/`basename $1`
+   awk -v mode=list -f ${SCRIPTDIR}/param_table.awk $TABLE > /dev/null
+   if ($status != 0) exit 1
+   set CASES = ( `awk -v mode=list -f ${SCRIPTDIR}/param_table.awk $TABLE` )
+   if ($#CASES == 0) then
+      echo "Run_SPECK: cannot read the cases of $1"
+      exit 1
+   endif
+   if ($#argv >= 2) then
+      set ALL = ( $CASES )
+      set CASES = ( $argv[2-] )
+      foreach c ( $CASES )
+         if (" $ALL " !~ *" $c "*) then
+            echo "Run_SPECK: no case $c in $1"
+            exit 1
+         endif
+      end
+   endif
+endif
+#
+if (! -x ${SPECKDIR}/SPECK.exe) then
+   echo "Run_SPECK: ${SPECKDIR}/SPECK.exe not found (run make first)"
+   exit 1
+endif
+#
+@ nrun = 0
+foreach CASE ( $CASES )
+if ("$CASE" == "default") then
+   setenv EXE   ${PROJ}_SCN${SCN}_TT${SIMTIME}    # Executable file
+else
+   setenv EXE   ${PROJ}_${CASE}
+endif
+setenv DIRNAME  output_${EXE}                  # Directory name for output
+setenv DIR      ${SPECKDIR}/output/${DIRNAME}  # Directory for Output
+#
+#      the run is prepared in ${DIR}.new and moved to $DIR once config.nml is complete
+#
+rm -rf ${DIR}.new
+mkdir -p ${DIR}.new
+cp ${SPECKDIR}/SPECK.exe ${DIR}.new/${EXE}
+cd ${DIR}.new
+#
+#      parameters
+#
+############################################################
+cat << END_OF_DATA >! config.nml
+
+&params
+Nz = 61,
+Ntyp = 3,
+Nbin = $NBIN,
+Nspg = 3,
+Nspc = 3,
+Nspd = 1,
+dz   = 1.0d3,
+zmin = 40.0d3,
+rmin = 1.0d-9,
+Vrat = $VRAT,
+dtime = $DTIME,
+sim_time = $SIMTIME,
+intv = $INTV,
+out_dir = '$DIR/',
+!!!! SCENARIO !!!!
+!!!! 1: default, 2: No H2SO4 Homo, 3: No S8 vapor, 4: No Lower Haze!!!!
+SCENARIO = $SCN,
+/
+
+&vars
+fn_Temp = '$DATADIR/Venus/VIRA_Temp_40-100_45deg.dat',
+fn_Pres = '$DATADIR/Venus/VIRA_Pres_40-100_45deg.dat',
+K_max    = 360.0,    ! 360 m2s-1
+K_mid    = 2.0,      ! 2 m2s-1
+K_min    = 1.0,     ! 0.1 m2s-1
+z_mid_2  = 75.0d3,   ! 70 km
+z_mid_3  = 90.0d3,   ! 85 km
+h_c_eddy = 54.0d3,   ! 53 km
+conv_amp = 59.0,    ! 250 m2s-1
+z_conv_top   = 55.0d3,   ! top of the K_min region
+h_w_eddy_low = 3.0d3,    ! width of the convective bump below z_conv_top
+h_w_eddy_mid = 1.0d3,    ! width of the convective bump above z_conv_top
+vmr_init = 4.0d-6, 3.0d-5, 3.75d-6,   ! initial mixing ratio: H2SO4, H2O, S8
+fn_Keddy = '',           ! profile file replacing the analytic Keddy
+fn_wair  = '',           ! profile file of the vertical wind (m s-1)
+/
+
+&chemistry
+fn_Sulf_prod_rate = '$DATADIR/Venus/Sulf_prod_rate_nom.dat',
+lat_prod = 45.0,
+S8_prod_fac = 0.5,        ! S atoms going to S8 per H2SO4 produced
+/
+
+&microphysics
+MSP_flux_fac = $FAC,
+MSP_flux_ref = 68223839.7738,   ! MSP number flux at the top (m-2 s-1)
+sigma_S8 = 31.5d-3,      ! surface tension of sulfur (N m-1)
+latent_heat_flag = 0,    ! 1: latent heat slows condensation/evaporation (Jacobson 2005, eq. 16.55)
+latent_q = 9.0d4, 4.5d4, 9.27d4,   ! latent heat (J mol-1): H2SO4, H2O, S8
+alpha_h = 1.0,           ! thermal accommodation coefficient
+dtime_micro = 0.0,       ! sub-step of condensation and nucleation (s); 0: no sub-steps
+micro_adapt_flag = 0,    ! 1: at each level the sub-step is also limited by the condensation time scale
+micro_adapt_fac = 1.0,   ! sub-step <= micro_adapt_fac * condensation time scale
+micro_nsub_max = 100,    ! the adaptive sub-step is at least dtime/micro_nsub_max
+micro_nuc_fac = 0.1,     ! adaptive: sub-step <= micro_nuc_fac * nucleation time scale (0: not used)
+micro_nuc_nmin = 1.0d3,  ! particle number (m-3) below which nucleation counts the population as this value
+/
+
+&coagulation
+CoagFlag = 1,
+dtime_coag = 1.0d3,      ! coagulation time step (s)
+/
+
+&nucleation
+CA = $CA,
+flag_homo = 1,
+flag_hetero = 1,
+flag_ion = $IONFLAG,
+fn_IPR = '$FIPR',
+flag_solcyc = 1,
+fn_IPR_min = '$DATADIR/Venus/Ion/IPR_SolarMax_40-100km.dat',
+fn_IPR_max = '$DATADIR/Venus/Ion/IPR_SolarMin_40-100km.dat',
+T_solcyc_yr = 11.0,
+phase_solcyc_yr = 0.0,
+/
+
+&bcond
+bd_fac_S8 = $S8FAC,
+lb_gas_VMR = 4.0d-6, 3.0d-5, 3.8d-6,   ! mixing ratio at the lower boundary: H2SO4, H2O, S8
+/
+
+&restart
+rst_flag = 0,
+rst_dir  = '$INITDIR',
+rst_keep_time = 0,       ! 1: continue the model time of the restart source
+/
+
+&planet
+grav = 8.7,              ! gravity (m s-2)
+M_air = 43.44d-3,        ! mean molar mass (kg mol-1)
+ita_air = 1.5d-5,        ! viscosity (Pa s)
+ita_model = 0,           ! 0: constant viscosity, 1: Sutherland's law
+kappa_air = 1.68d-2,     ! thermal conductivity (W m-1 K-1), used with latent_heat_flag = 1
+kappa_model = 0,         ! 0: constant, 1: kappa_air*(T/kappa_T0)**kappa_n
+cp_air = 850.0,          ! specific heat at constant pressure (J kg-1 K-1), used with latent_heat_flag = 1
+/
+
+
+END_OF_DATA
+############################################################
+#
+#      parameter study: put the values of this case into config.nml
+#
+if ("$CASE" != "default") then
+   awk -v casename=$CASE -f ${SCRIPTDIR}/param_table.awk $TABLE config.nml > config.nml.new
+   if ($status != 0) then
+      echo "Run_SPECK: case $CASE not started"
+      cd ${SCRIPTDIR}
+      rm -rf ${DIR}.new
+      continue
+   endif
+   mv config.nml.new config.nml
+endif
+#
+#      an existing output directory is kept as .bak
+#
+cd ${SCRIPTDIR}
+if (-e $DIR) then
+   rm -rf ${DIR}.bak
+   mv $DIR ${DIR}.bak
+endif
+mv ${DIR}.new $DIR
+cd $DIR
+#
+# run
+#
+echo "Run_SPECK: started $DIRNAME"
+( echo job started at `date` > LOG ; ./${EXE} >> LOG ; echo job ended at `date` >> LOG ) &
+@ nrun = $nrun + 1
+if ($nrun >= $NPAR) then
+   wait
+   @ nrun = 0
+endif
+end
+wait
+exit

@@ -1,0 +1,52 @@
+# Prerequisites
+*.d
+
+# Compiled Object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Compiled Dynamic libraries
+*.so
+*.dylib
+*.dll
+
+# Fortran module files
+*.mod
+*.smod
+
+# Compiled Static libraries
+*.lai
+*.la
+*.a
+*.lib
+
+# Executables
+*.exe
+*.out
+*.app
+
+output/output_*
+data/rst/*
+log
+config_bk.nml
+.DS_Store
+shell/Run_SPECK_*
+shell/Run_SPECK-*
+shell/*.txt
+*.ipynb
+test/
+Obs_Data
+CLAUDE.md
+build/
+regress/work/
+
+# analysis tools: the notebooks in analysis/ are tracked (commit them without outputs)
+!analysis/*.ipynb
+__pycache__/
+.ipynb_checkpoints/
